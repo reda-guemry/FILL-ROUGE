@@ -10,8 +10,11 @@ use App\Http\Resources\RepairRequestResource;
 use App\Services\RepairRequest\RepairPurchaseOrderService;
 use App\Services\Email\EmailService;
 use App\Models\User;
+use App\Models\RepairPurchaseOrder;
 use Exception;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RepairPurchaseOrderController extends Controller
 {
@@ -19,6 +22,21 @@ class RepairPurchaseOrderController extends Controller
         private RepairPurchaseOrderService $repairPurchaseOrderService,
         private EmailService $emailService,
     ) {}
+
+    public function download(RepairPurchaseOrder $purchaseOrder): StreamedResponse
+    {
+        $disk = Storage::disk('local');
+        if (!$disk->exists($purchaseOrder->file_path)) {
+            $disk = Storage::disk('public');
+        }
+
+        abort_unless($disk->exists($purchaseOrder->file_path), 404);
+
+        return $disk->download($purchaseOrder->file_path, $purchaseOrder->original_file_name, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 
     public function review(ReviewRepairPurchaseOrderRequest $request, int $id)
     {

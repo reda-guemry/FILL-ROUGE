@@ -1,0 +1,30 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+http://127.0.0.1:2016 {
+	handle /up {
+		reverse_proxy backend:8000
+	}
+}
+
+{$CADDY_SITE_ADDRESS::8080} {
+	root * /srv
+	encode zstd gzip
+	header -Server
+
+	@backend path /api /api/* /up
+	handle @backend {
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}

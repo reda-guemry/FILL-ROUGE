@@ -1,6 +1,28 @@
 import { useEffect, useRef } from "react";
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
+
+maplibregl.setWorkerUrl(workerUrl);
+
+const cartoKey = import.meta.env.VITE_CARTO_BASEMAP_KEY?.trim();
+const basemap: string | maplibregl.StyleSpecification = cartoKey
+  ? {
+      version: 8,
+      sources: {
+        "carto-tiles": {
+          type: "raster",
+          tiles: [
+            `https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoKey)}`,
+          ],
+          tileSize: 256,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        },
+      },
+      layers: [{ id: "carto-layer", type: "raster", source: "carto-tiles" }],
+    }
+  : "https://tiles.openfreemap.org/styles/positron";
 
 export function useMap() {
   const mapContainer = useRef<HTMLDivElement | null>(null);
@@ -24,29 +46,9 @@ export function useMap() {
 
     mapRef.current = new maplibregl.Map({
       container: mapContainer.current,
-      style: {
-        version: 8,
-        sources: {
-          "carto-tiles": {
-            type: "raster",
-            tiles: ["https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"],
-            tileSize: 256,
-            attribution: "&copy; OpenStreetMap &copy; CARTO",
-          },
-        },
-        layers: [
-          {
-            id: "carto-layer",
-            type: "raster",
-            source: "carto-tiles",
-            minzoom: 0,
-            maxzoom: 22,
-          },
-        ],
-      },
+      style: basemap,
       center: [-7.62, 33.59],
       zoom: 16,
-      attributionControl: false,
     });
 
     return () => {

@@ -9,6 +9,7 @@ use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class RepairPurchaseOrderService
 {
@@ -20,7 +21,10 @@ class RepairPurchaseOrderService
 
     public function uploadForClient(int $repairRequestId, UploadedFile $purchaseOrderFile)
     {
-        $storedPath = $purchaseOrderFile->store('repair-purchase-orders', 'public');
+        $storedPath = $purchaseOrderFile->store('repair-purchase-orders', 'local');
+        if ($storedPath === false) {
+            throw new Exception('Could not store the purchase order.', 500);
+        }
 
         try {
             return DB::transaction(function () use ($repairRequestId, $purchaseOrderFile, $storedPath) {
@@ -46,8 +50,8 @@ class RepairPurchaseOrderService
                 return $this->repairPurchaseOrderRepository->findClientOwnedRepairRequest($repairRequestId);
             });
 
-        } catch (Exception $exception) {
-            Storage::disk('public')->delete($storedPath);
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($storedPath);
             throw $exception;
         }
     }

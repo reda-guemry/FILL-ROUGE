@@ -290,7 +290,7 @@ export function AnomalyDetailsModal({
                                 rel="noreferrer"
                                 className="text-[13px] font-semibold text-[#43968C] hover:underline"
                               >
-                                View Document
+                                Download Document
                               </a>
                               {repairRequest.status === "in_progress" &&
                                 repairRequest.purchase_order.status ===

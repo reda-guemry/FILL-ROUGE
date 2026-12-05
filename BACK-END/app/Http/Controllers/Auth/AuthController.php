@@ -39,7 +39,7 @@ class AuthController extends Controller
                     10080,
                     '/api/refresh',
                     null,
-                    false,
+                    (bool) config('session.secure'),
                     true,
                     false,
                     'Strict'
@@ -72,7 +72,7 @@ class AuthController extends Controller
                     10080,
                     '/api/refresh',
                     null,
-                    false,
+                    (bool) config('session.secure'),
                     true,
                     false,
                     'Strict'
@@ -96,7 +96,7 @@ class AuthController extends Controller
                     -1,
                     '/api/refresh',
                     null,
-                    false,
+                    (bool) config('session.secure'),
                     true,
                     false,
                     'Strict'

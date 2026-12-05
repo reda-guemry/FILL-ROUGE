@@ -313,7 +313,7 @@ export default function RepairRequestsPage() {
                         rel="noreferrer"
                         className="flex h-8 items-center justify-center rounded-lg bg-white border border-slate-200 px-3 text-xs font-bold text-[#43968C] shadow-sm transition-all hover:bg-teal-50"
                       >
-                        View
+                        Download
                       </a>
                     </div>
                   </div>

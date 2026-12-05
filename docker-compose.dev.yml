@@ -1,0 +1,86 @@
+name: maintora-dev
+
+x-backend-watch: &backend-watch
+  watch:
+    - action: sync
+      path: ./BACK-END
+      target: /var/www/html
+      initial_sync: true
+      ignore:
+        - .env*
+        - auth.json
+        - vendor/
+        - node_modules/
+        - storage/
+        - bootstrap/cache/
+        - composer.json
+        - composer.lock
+        - Dockerfile
+        - docker/
+    - action: rebuild
+      path: ./BACK-END/composer.json
+    - action: rebuild
+      path: ./BACK-END/composer.lock
+    - action: rebuild
+      path: ./BACK-END/Dockerfile
+    - action: rebuild
+      path: ./BACK-END/docker
+
+services:
+  backend:
+    build:
+      target: development
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    init: true
+    develop: *backend-watch
+
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-worker
+    build:
+      context: ./BACK-END
+      target: development
+    command: ["php", "artisan", "queue:listen", "--sleep=3", "--tries=3", "--timeout=60"]
+    init: true
+    stop_grace_period: 10s
+    develop: *backend-watch
+
+  scheduler:
+    image: ${COMPOSE_PROJECT_NAME}-scheduler
+    build:
+      context: ./BACK-END
+      target: development
+    init: true
+    develop: *backend-watch
+
+  frontend:
+    build:
+      target: development
+    environment:
+      VITE_PROXY_TARGET: http://backend:8000
+      VITE_CARTO_BASEMAP_KEY: ${VITE_CARTO_BASEMAP_KEY:-}
+    ports: !override
+      - "127.0.0.1:${DEV_PORT:-3000}:5173"
+    volumes: !reset []
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/up"]
+    develop:
+      watch:
+        - action: sync
+          path: ./FRONT-END
+          target: /app
+          initial_sync: true
+          ignore:
+            - .env*
+            - .npmrc
+            - node_modules/
+            - dist/
+            - package.json
+            - package-lock.json
+            - Dockerfile
+            - docker/
+        - action: rebuild
+          path: ./FRONT-END/package.json
+        - action: rebuild
+          path: ./FRONT-END/package-lock.json
+        - action: rebuild
+          path: ./FRONT-END/Dockerfile

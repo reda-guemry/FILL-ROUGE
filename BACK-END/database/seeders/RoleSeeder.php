@@ -49,7 +49,7 @@ class RoleSeeder extends Seeder
     {
         $adminRole = Role::findOrCreate('admin', 'api');
 
-        $adminRole->syncPermissions(Permission::all());
+        $adminRole->syncPermissions(Permission::where('guard_name', 'api')->get());
 
 
         $clientRole = Role::findOrCreate('client', 'api');

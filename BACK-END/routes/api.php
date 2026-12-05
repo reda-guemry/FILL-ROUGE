@@ -27,6 +27,9 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/refresh', [AuthController::class, 'refresh']);
 Route::post('/logout', [AuthController::class, 'logout']);
+Route::get('/purchase-orders/{purchaseOrder}/download', [RepairPurchaseOrderController::class, 'download'])
+    ->middleware('signed:relative')
+    ->name('purchase-orders.download');
 
 
 

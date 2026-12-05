@@ -1,96 +1,144 @@
+name: maintora-deploy
+
+x-logging: &logging
+  driver: local
+
+x-backend: &backend
+  image: ${COMPOSE_PROJECT_NAME}-backend
+  pull_policy: never
+  environment:
+    APP_NAME: MAINTORA
+    APP_ENV: ${APP_ENV:-production}
+    APP_DEBUG: ${APP_DEBUG:-false}
+    APP_KEY: ${APP_KEY:?Run ./docker.sh to initialize the Docker environment}
+    APP_URL: ${APP_URL:?Set APP_URL to the browser-facing origin}
+    FRONT_END_URL: ${APP_URL}
+    JWT_SECRET: ${JWT_SECRET:?Run ./docker.sh to initialize the Docker environment}
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_DATABASE: maintora
+    DB_USERNAME: maintora
+    DB_PASSWORD: ${DB_PASSWORD:?Run ./docker.sh to initialize the Docker environment}
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    QUEUE_CONNECTION: database
+    CACHE_STORE: database
+    SESSION_DRIVER: database
+    MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_SCHEME: ${MAIL_SCHEME:-}
+    MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+  volumes:
+    - uploads:/var/www/html/storage/app
+  networks: [data]
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+
+x-ready: &ready
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 10s
+
+x-cli-health: &cli-health
+  <<: *ready
+  test: ["CMD", "php", "artisan", "app:check-database"]
+
 services:
   db:
-    image: postgres:16-alpine
+    image: ${COMPOSE_PROJECT_NAME}-db
+    build:
+      context: ./docker/postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${DB_DATABASE}
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: maintora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./docker.sh to initialize the Docker environment}
+      DB_PASSWORD: ${DB_PASSWORD}
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      <<: *ready
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$DB_PASSWORD\" psql -h 127.0.0.1 -U maintora -d maintora -Atqc 'SELECT 1'"]
+    shm_size: 128m
+    networks: [data]
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-ec", "php artisan migrate --force && php artisan db:seed --class=RoleSeeder --force"]
 
   backend:
+    <<: *backend
     build:
       context: ./BACK-END
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    env_file:
-      - .env
-    ports:
-      - "8000:8000"
+      target: production
+    networks: [web, data]
     depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-    - ./BACK-END:/var/www/html
-    command: >
-      sh -lc "until php -r 'try { new PDO(\"pgsql:host=db;port=5432;dbname=maintora\", \"postgres\", \"postgres\"); } catch (Throwable $$e) { exit(1); }'; do sleep 1; done && php artisan migrate::fresh --seed && exec php artisan serve --host=0.0.0.0 --port=8000"
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "php -r 'exit((int)!@fsockopen(\"127.0.0.1\", 8000));'"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      <<: *ready
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/up"]
 
   worker:
-    build:
-      context: ./BACK-END
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    env_file:
-      - .env
+    <<: *backend
     depends_on:
       backend:
         condition: service_healthy
-      db:
-        condition: service_healthy
-    command: sh -lc "exec php artisan queue:work"
+    restart: unless-stopped
+    stop_grace_period: 75s
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=60"]
+    healthcheck: *cli-health
 
   scheduler:
-    build:
-      context: ./BACK-END
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    env_file:
-      - .env
+    <<: *backend
     depends_on:
       backend:
         condition: service_healthy
-      db:
-        condition: service_healthy
-    command: sh -lc "exec php artisan schedule:work"
-
-  # frontend:
-  #   build:
-  #     context: ./FRONT-END
-  #     dockerfile: Dockerfile
-  #     args:
-  #       VITE_API_URL: ${VITE_API_URL}
-  #       VITE_APP_NAME: ${VITE_APP_NAME}
-  #   restart: unless-stopped
-  #   ports:
-  #     - "3000:3000"
-  #   depends_on:
-  #     backend:
-  #       condition: service_healthy
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work", "--no-interaction"]
+    healthcheck: *cli-health
 
   frontend:
-    image: node:22-alpine
-    working_dir: /app
-    volumes:
-      - ./FRONT-END:/app
-    ports:
-      - "3000:5173"
-    environment:
-      - VITE_API_URL=http://localhost:8000/api
-    command: sh -lc "npm install && npm run dev -- --host"
+    build:
+      context: ./FRONT-END
+      target: production
+      args:
+        VITE_CARTO_BASEMAP_KEY: ${VITE_CARTO_BASEMAP_KEY:-}
     depends_on:
       backend:
         condition: service_healthy
+    networks: [web]
+    restart: unless-stopped
+    environment:
+      CADDY_SITE_ADDRESS: ${CADDY_SITE_ADDRESS:-:8080}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+      - "${HTTP_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"
+    volumes:
+      - tls_data:/data
+      - tls_config:/config
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2016/up"]
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
 
 volumes:
   db_data:
+  uploads:
+  tls_data:
+  tls_config:
+
+networks:
+  web:
+  data:

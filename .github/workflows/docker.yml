@@ -1,0 +1,59 @@
+name: Docker
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-compose-action@v2
+        with:
+          version: v5.8.0
+      - name: Build and start development
+        run: ./docker.sh dev up -d --build --wait --wait-timeout 180
+      - name: Build and start deployment
+        run: ./docker.sh deploy
+      - name: Check the browser routes and API
+        run: |
+          curl --fail --silent http://localhost:3000/up -o /dev/null
+          curl --fail --silent http://localhost:8080/up -o /dev/null
+          curl --fail --silent http://localhost:8080/login | grep -q '<div id="root">'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Accept: application/json' http://localhost:8080/api/profile)" = 401
+      - name: Run PHP tests and advisory check
+        run: |
+          ./docker.sh dev exec -T -e APP_ENV=testing backend php artisan test
+          ./docker.sh dev exec -T backend composer audit --locked
+      - name: Check npm advisories
+        run: ./docker.sh dev exec -T frontend npm audit --audit-level=high
+      - name: Scan the runtime images
+        run: |
+          mkdir -p "$RUNNER_TEMP/maintora-images"
+          docker save maintora-deploy-backend -o "$RUNNER_TEMP/maintora-images/backend.tar"
+          docker save maintora-deploy-frontend -o "$RUNNER_TEMP/maintora-images/frontend.tar"
+          docker save "$(./docker.sh deploy config --images db)" -o "$RUNNER_TEMP/maintora-images/db.tar"
+          for image in backend frontend db; do
+            docker run --rm \
+              -v "$RUNNER_TEMP/maintora-images:/images:ro" \
+              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+              image --input "/images/$image.tar" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          done
+      - name: Print logs on failure
+        if: failure()
+        run: |
+          ./docker.sh dev logs --tail 100
+          ./docker.sh deploy logs --tail 100
+      - name: Stop the test stack
+        if: always()
+        run: |
+          ./docker.sh dev down
+          ./docker.sh deploy down

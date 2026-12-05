@@ -31,6 +31,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (!app()->environment('local', 'testing')) {
+            throw new \RuntimeException('Demo data can only be seeded in a local or testing environment.');
+        }
+
         $this->command->info('Starting database seeding...');
 
         // Step 1: Create roles and permissions

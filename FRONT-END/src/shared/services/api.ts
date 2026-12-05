@@ -19,7 +19,7 @@ function joinApiUrl(baseUrl: string, endpoint: string): string {
     return `${baseUrl}${normalizedEndpoint}`
 }
 
-const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_URL || '')
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_URL || '/api')
 
 function isFormData(value: unknown): value is FormData {
     return typeof FormData !== "undefined" && value instanceof FormData;
@@ -72,12 +72,12 @@ export async function api<T>(
     const responseData = await parseResponse(response);
 
     if (!response.ok) {
-        const errorResponse = responseData as ApiErrorResponse;
+    const errorResponse = responseData as ApiErrorResponse | null;
         throw new ApiError(
-            errorResponse.message || "An error occurred",
+            errorResponse?.message || "An error occurred",
             response.status,
             responseData,
-            errorResponse.errors
+            errorResponse?.errors
         );
     }
 

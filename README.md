@@ -25,15 +25,15 @@ MAINTORA is built on a modern technology stack with a scalable architecture supp
 - **React Hook Form 7.72.1** - Efficient form state management
 - **Tailwind CSS 4.2.2** - Utility-first CSS framework
 - **Vite 8.0.1** - Next-generation build tool for fast development
-- **MapLibre GL 5.23.0** - Open-source mapping library for geolocation visualization
+- **MapLibre GL 6** - Open-source mapping library for geolocation visualization
 - **Turf.js 7.3.4** - Geospatial analysis library
 - **ESLint 9.39.4** - Code linting and quality analysis
 
 ### Backend
 
 - **Laravel 13.0** - Robust PHP web application framework
-- **PHP 8.3** - High-performance server-side language
-- **JWT Authentication (tymon/jwt-auth 2.9)** - Stateless token-based authentication
+- **PHP 8.4** - High-performance server-side language
+- **JWT Authentication (PHP Open Source Saver)** - Stateless token-based authentication
 - **Spatie Permission 7.2** - Advanced role and permission management
 - **Laravel Sanctum 4.0** - API token authentication
 - **Pest 4.4** - Modern PHP testing framework
@@ -286,346 +286,6 @@ erDiagram
 - **expires_at** - Token expiration
 - **created_at, updated_at** - Timestamps
 
-## API Design
-
-### Authentication Endpoints
-
-```
-POST /api/login
-  Request:
-    {
-      "email": "user@example.com",
-      "password": "password123"
-    }
-  Response (200):
-    {
-      "access_token": "eyJhbGc...",
-      "token_type": "Bearer",
-      "expires_in": 3600
-    }
-
-POST /api/refresh
-  Request:
-    {
-      "refresh_token": "..."
-    }
-  Response (200):
-    {
-      "access_token": "eyJhbGc...",
-      "token_type": "Bearer",
-      "expires_in": 3600
-    }
-
-POST /api/logout
-  Response (200):
-    {
-      "message": "Logged out successfully"
-    }
-```
-
-### User Profile Endpoints
-
-```
-GET /api/profile
-  Response (200):
-    {
-      "id": 1,
-      "first_name": "John",
-      "last_name": "Doe",
-      "email": "john@example.com",
-      "phone": "+1234567890",
-      "roles": [
-        {"id": 1, "name": "technician"}
-      ]
-    }
-
-PUT /api/profile
-  Request:
-    {
-      "first_name": "John",
-      "last_name": "Doe",
-      "phone": "+1234567890"
-    }
-  Response (200):
-    {
-      "message": "Profile updated successfully",
-      "data": { ... }
-    }
-
-PUT /api/profile/password
-  Request:
-    {
-      "current_password": "oldpassword",
-      "new_password": "newpassword"
-    }
-  Response (200):
-    {
-      "message": "Password updated successfully"
-    }
-```
-
-### Admin Endpoints
-
-```
-GET /api/admin/dashboard
-  Response (200):
-    {
-      "total_users": 50,
-      "total_machines": 100,
-      "active_maintenance_plans": 35,
-      "pending_anomalies": 12
-    }
-
-GET /api/admin/users
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "first_name": "Jane",
-          "last_name": "Smith",
-          "email": "jane@example.com",
-          "roles": [...]
-        }
-      ],
-      "pagination": { "total": 50, "per_page": 15, "current_page": 1 }
-    }
-
-POST /api/admin/users
-  Request:
-    {
-      "first_name": "New",
-      "last_name": "User",
-      "email": "new@example.com",
-      "phone": "+1234567890",
-      "role": 3
-    }
-  Response (201):
-    {
-      "message": "User created successfully",
-      "data": { ... }
-    }
-
-GET /api/admin/roles
-  Response (200):
-    {
-      "data": [
-        {"id": 1, "name": "admin"},
-        {"id": 2, "name": "client"},
-        {"id": 3, "name": "chef-technician"},
-        {"id": 4, "name": "technician"}
-      ]
-    }
-
-GET /api/admin/machines
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "code": "MAC-001",
-          "name": "Hydraulic Press",
-          "location": "Factory A - Hall 1",
-          "status": "active",
-          "latitude": 48.8566,
-          "longitude": 2.3522
-        }
-      ],
-      "pagination": { ... }
-    }
-```
-
-### Client Endpoints
-
-```
-GET /api/client/dashboard
-  Response (200):
-    {
-      "machines_count": 25,
-      "active_maintenance": 5,
-      "pending_repairs": 3,
-      "recent_anomalies": 2
-    }
-
-GET /api/client/machines
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "code": "MAC-001",
-          "name": "Machine Name",
-          "status": "active"
-        }
-      ]
-    }
-
-POST /api/client/machines
-  Request:
-    {
-      "code": "MAC-002",
-      "name": "New Machine",
-      "location": "Factory Location",
-      "latitude": 48.8566,
-      "longitude": 2.3522
-    }
-  Response (201):
-    {
-      "message": "Machine created successfully",
-      "data": { ... }
-    }
-
-GET /api/client/repair-requests
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "status": "open",
-          "description": "Repair description",
-          "priority": "high",
-          "created_at": "2026-05-03T10:00:00Z"
-        }
-      ]
-    }
-
-POST /api/client/repair-requests/{id}/purchase-orders
-  Request:
-    {
-      "total_cost": 5000,
-      "parts": "List of parts",
-      "notes": "Additional notes"
-    }
-  Response (201):
-    {
-      "message": "Purchase order created",
-      "data": { ... }
-    }
-```
-
-### Chef Technician Endpoints
-
-```
-GET /api/chef-technician/dashboard/statistics
-  Response (200):
-    {
-      "total_technicians": 10,
-      "active_tasks": 15,
-      "completed_this_month": 45,
-      "pending_anomalies": 8
-    }
-
-GET /api/chef-technician/maintenance-plans
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "machine_id": 5,
-          "assigned_to": 7,
-          "status": "active",
-          "repeat_unit": "weeks",
-          "repeat_every": 2
-        }
-      ]
-    }
-
-POST /api/chef-technician/maintenance-plans
-  Request:
-    {
-      "machine_id": 5,
-      "assigned_to": 7,
-      "status": "active",
-      "repeat_unit": "weeks",
-      "repeat_every": 2
-    }
-  Response (201):
-    {
-      "message": "Maintenance plan created",
-      "data": { ... }
-    }
-
-GET /api/chef-technician/anomalies
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "machine_id": 5,
-          "severity": "high",
-          "status": "open",
-          "created_at": "2026-05-03T10:00:00Z"
-        }
-      ]
-    }
-
-GET /api/chef-technician/checklist/templates
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "name": "Monthly Maintenance",
-          "items": [...]
-        }
-      ]
-    }
-```
-
-### Technician Endpoints
-
-```
-GET /api/technician/maintenance-tasks
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "maintenance_plan_id": 3,
-          "scheduled_date": "2026-05-10",
-          "status": "pending"
-        }
-      ]
-    }
-
-GET /api/technician/maintenance-tasks/{id}/checks
-  Response (200):
-    {
-      "data": [
-        {
-          "id": 1,
-          "checklist_item": "Check oil level",
-          "status": "pending",
-          "notes": null
-        }
-      ]
-    }
-
-PUT /api/technician/maintenance-tasks/{id}/checks/{checkId}
-  Request:
-    {
-      "status": "passed",
-      "notes": "Oil level normal"
-    }
-  Response (200):
-    {
-      "message": "Check updated",
-      "data": { ... }
-    }
-
-POST /api/technician/anomalies/{id}/repair-requests
-  Request:
-    {
-      "description": "Repair needed for anomaly",
-      "priority": "high"
-    }
-  Response (201):
-    {
-      "message": "Repair request created",
-      "data": { ... }
-    }
-```
-
 ### Standard Response Format
 
 All API responses follow a consistent JSON structure:
@@ -803,10 +463,93 @@ graph LR
 
 ## Installation Guide
 
-### Prerequisites
+### Docker quick start
 
-- PHP 8.3 or higher
-- Node.js 18.0 or higher
+Install Docker with a current Compose v5 plugin and OpenSSL. Run the commands from the cloned project directory in a Unix shell. On Windows, use WSL with Docker Desktop integration and clone into the WSL filesystem. The first run generates a private environment file for the selected mode and builds the images. PostgreSQL and uploads use separate named volumes for each mode.
+
+#### Development with live reload
+
+```bash
+./docker.sh dev
+```
+
+Open **http://localhost:3000**. Keep the command running while editing `FRONT-END` or `BACK-END`. Compose Watch syncs source edits, Vite applies frontend hot updates, and Laravel reads the latest PHP code on the next request. Changing a package manifest or lockfile rebuilds the affected images. After adding or editing a migration, run `./docker.sh dev exec backend php artisan migrate`. Ctrl+C stops the watcher. Use `./docker.sh dev down` to stop the containers.
+
+For a populated development database, run the following once from a second shell. It creates sample records and test accounts on the **dev database** and prints the test login.
+
+```bash
+./docker.sh dev exec backend php artisan db:seed
+```
+
+To start with just an administrator instead, run `./docker.sh dev exec backend php artisan app:create-admin admin@example.com` and enter a password at the prompt.
+
+#### Deployment
+
+```bash
+./docker.sh deploy
+./docker.sh deploy exec backend php artisan app:create-admin admin@example.com
+```
+
+Open **http://localhost:8080** for a local production preview. Deployment runs Apache and Laravel behind Caddy, serves prebuilt frontend assets, and publishes only the frontend gateway. A one-time service applies pending migrations and seeds roles and permissions before the app starts. Deployments use built images, so run `./docker.sh deploy` again after updating the source.
+
+For public HTTPS, run `./docker.sh deploy init` and set these values in `.env.deploy` before starting. Point the domain's DNS at the server and allow incoming TCP ports 80 and 443 so Caddy can obtain and renew certificates.
+
+```dotenv
+APP_URL=https://maintora.example.com
+CADDY_SITE_ADDRESS=maintora.example.com
+HTTP_BIND=0.0.0.0
+HTTP_PORT=80
+HTTPS_PORT=443
+```
+
+Set `MAIL_MAILER=smtp` and configure the SMTP settings in `.env.deploy` to deliver email. By default the worker logs outgoing mail. Keep the generated keys and database passwords when updating an installation. PostgreSQL applies its initialization credentials only when creating a new database volume.
+
+#### Map tiles
+
+The map uses OpenFreeMap Positron by default. To use CARTO tiles, request a [CARTO Basemaps key](https://carto.com/basemaps/apikey/) and set `VITE_CARTO_BASEMAP_KEY` in `.env.dev` or `.env.deploy`. In dev, run `./docker.sh dev up -d frontend` to apply the environment change. For deployment, run `./docker.sh deploy` to rebuild the browser bundle. A basemap key is visible to the browser. Use a browser-facing, origin-restricted key.
+
+#### Check and manage either mode
+
+```bash
+./docker.sh dev ps -a
+curl -fsS http://localhost:3000/up
+./docker.sh dev exec -e APP_ENV=testing backend php artisan test
+./docker.sh deploy ps -a
+curl -fsS http://localhost:8080/up
+./docker.sh deploy logs --tail=100 migrate backend worker scheduler
+```
+
+`./docker.sh dev down` and `./docker.sh deploy down` stop the selected stack and preserve its volumes. To change ports, update the port and `APP_URL` in the corresponding environment file. Set `MAINTORA_PROJECT` to a different name on every invocation if you need multiple copies of the same mode on one Docker host.
+
+#### Back up and restore deployment data
+
+For a consistent backup, stop the app services during a maintenance window, then back up PostgreSQL and the uploads volume together.
+
+```bash
+umask 077
+mkdir -p backups
+./docker.sh deploy stop frontend scheduler worker backend
+./docker.sh deploy exec -T db pg_dump -U maintora -Fc maintora > backups/maintora-db.dump
+./docker.sh deploy run --rm --no-deps -T backend tar -C /var/www/html/storage/app -czf - . > backups/maintora-uploads.tar.gz
+./docker.sh deploy
+```
+
+Store the archives and a protected copy of `.env.deploy` off-host. To restore into a fresh installation, put the original environment file in place, build the backend, start only PostgreSQL, then restore both archives before starting the app.
+
+```bash
+./docker.sh deploy build backend
+./docker.sh deploy up -d --build --wait db
+./docker.sh deploy exec -T db pg_restore -U maintora --no-owner --no-privileges -d maintora < backups/maintora-db.dump
+./docker.sh deploy run --rm --no-deps -T backend tar -C /var/www/html/storage/app -xzf - < backups/maintora-uploads.tar.gz
+./docker.sh deploy
+```
+
+An installation from the old Compose file may have its own PostgreSQL volume and files in `BACK-END/storage/app`. Export that database and archive those files before switching to either new mode, then import them into the selected stack. Existing orders stored under `storage/app/public` remain readable through signed download links after import.
+
+### Manual setup prerequisites
+
+- PHP 8.4 or higher
+- Node.js 22.12 or higher
 - Composer
 - NPM or Yarn
 - MySQL 8.0 or PostgreSQL 12+
@@ -890,12 +633,7 @@ npm install
 
 3. **Create environment configuration:**
 
-Create a `.env` file in the frontend root:
-
-```env
-VITE_API_BASE_URL=http://localhost:8000/api
-VITE_APP_NAME=MAINTORA
-```
+Vite proxies `/api` to `http://localhost:8000` by default. Set `VITE_PROXY_TARGET` in the shell if Laravel listens at a different origin. Use `VITE_API_URL` in the frontend environment only if the browser needs to call a separate API origin.
 
 4. **Start development server:**
 

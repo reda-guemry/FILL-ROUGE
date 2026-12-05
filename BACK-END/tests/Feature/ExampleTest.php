@@ -1,7 +1,5 @@
 <?php
 
-test('the application returns a successful response', function () {
-    $response = $this->get('/');
-
-    $response->assertStatus(200);
+test('the application reports healthy when it can query the database', function () {
+    $this->get('/up')->assertOk();
 });

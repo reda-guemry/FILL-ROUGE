@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
 import { useMap } from "@/shared/components/map/usaMap";
 
 type MapViewProps = {
@@ -33,18 +33,23 @@ export function MapView({ onMapClick }: MapViewProps) {
 
       const city = await onMapClick?.(lat, lng);
 
+      const popupContent = document.createElement('div');
+      popupContent.className = 'flex flex-col items-center px-1 py-0.5 font-sans';
+      const title = document.createElement('span');
+      title.className = 'text-xs font-bold text-slate-900';
+      title.textContent = city || 'Location Pinned';
+      const coordinates = document.createElement('span');
+      coordinates.className = 'mt-0.5 text-[10px] font-medium text-slate-500';
+      coordinates.textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      popupContent.append(title, coordinates);
+
       currentPopup.current = new maplibregl.Popup({
         closeButton: false, 
         closeOnClick: false,
         offset: 30, 
       })
         .setLngLat([lng, lat])
-        .setHTML(
-          `<div class="flex flex-col items-center px-1 py-0.5 font-sans">
-            <span class="text-xs font-bold text-slate-900">${city || "Location Pinned"}</span>
-            <span class="mt-0.5 text-[10px] font-medium text-slate-500">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>
-          </div>`
-        )
+        .setDOMContent(popupContent)
         .addTo(map);
     };
 

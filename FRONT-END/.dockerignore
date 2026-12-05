@@ -1,6 +1,8 @@
 .git
 .idea
 .vscode
+.env*
+.npmrc
 node_modules
 dist
-.env
+*.local
